@@ -1,0 +1,17 @@
+{
+ "_about": "Built by scripts/build_credits.py. Real photos: Wikimedia Commons, under the licence shown. AI pictures: made for AI Sedar, with how each was made.",
+ "images": [
+  {
+   "file": "images/ai/sunset-over-a-calm-sea.png",
+   "kind": "ai",
+   "title": "A sunset over a calm sea",
+   "tool": "Stable Diffusion",
+   "made": "",
+   "author": "AI Asli project",
+   "alt": "A sunset over a calm sea, the sun low over the water",
+   "clue": "The generator's settings are saved inside this file. AI Asli's Content Credentials check can reveal records like this.",
+   "subject": "sea and sky",
+   "prompt": "a sunset over a calm sea, highly detailed"
+  }
+ ]
+}

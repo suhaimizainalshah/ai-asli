@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="AI Sedar">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcd34d"/><stop offset=".5" stop-color="#fb923c"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#g)"/>
+  <ellipse cx="64" cy="68" rx="46" ry="26" fill="#1d1d1f"/>
+  <!-- the iris: smooth on the right (real), pixels on the left (AI), matching the swipe directions -->
+  <path d="M64 50 A18 18 0 0 1 64 86 Z" fill="#fff"/>
+  <g fill="#fff"><rect x="46" y="50" width="6" height="6"/><rect x="52" y="50" width="6" height="6"/><rect x="58" y="50" width="6" height="6"/>
+  <rect x="46" y="56" width="6" height="6"/><rect x="52" y="56" width="6" height="6"/><rect x="58" y="56" width="6" height="6"/>
+  <rect x="46" y="62" width="6" height="6"/><rect x="52" y="62" width="6" height="6"/><rect x="46" y="68" width="6" height="6"/>
+  <rect x="52" y="68" width="6" height="6"/><rect x="46" y="74" width="6" height="6"/><rect x="52" y="74" width="6" height="6"/>
+  <rect x="58" y="74" width="6" height="6"/><rect x="46" y="80" width="6" height="6"/><rect x="52" y="80" width="6" height="6"/><rect x="58" y="80" width="6" height="6"/></g>
+  <circle cx="64" cy="68" r="7" fill="#1d1d1f"/>
+  <path d="M98 14 C100 26 102 28 114 30 C102 32 100 34 98 46 C96 34 94 32 82 30 C94 28 96 26 98 14 Z" fill="#fff"/>
+</svg>

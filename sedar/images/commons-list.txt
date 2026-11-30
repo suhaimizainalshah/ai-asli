@@ -1,0 +1,11 @@
+# Real photos for AI Sedar, from Wikimedia Commons: one file per line. Then run:  python scripts/build_credits.py
+# Accepted forms:  File:Name.jpg   or   Name.jpg   or a full link, such as https://commons.wikimedia.org/wiki/File:Name.jpg
+#
+# Choosing well:
+#  - Take files from commons.wikimedia.org only (not images that appear only on Wikipedia articles: some are "fair use", not free).
+#  - Prefer subjects without identifiable people: landscapes, buildings, food, animals, plants, objects, distant street scenes.
+#    Never children, people in recent news, logos or trademarks.
+#  - Pick subjects you can also make AI pictures of (a harbour, a market, a bowl of noodles), so the topic gives nothing away.
+#  - The script keeps only public domain, CC0, CC BY and CC BY-SA files, and refuses any marked with "Personality rights".
+#
+# Your files below this line:

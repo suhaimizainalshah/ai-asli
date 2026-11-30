@@ -79,6 +79,13 @@ This notice appears with every writing check, in the welcome guide, and in the d
 
 Works in Chrome, Edge, Brave, Arc and other Chromium browsers.
 
+## AI Sedar: real or AI?
+A picture game beside the classroom game, at **aibenar.dev/ai-asli/sedar/**. Swipe right for real, left for AI, then say how sure you
+are. At the end, AI Sedar shows how well your confidence matched your accuracy: most people are more confident than accurate, and
+seeing that is the lesson. Real photos come from Wikimedia Commons, with their licences checked by `sedar/scripts/build_credits.py`;
+AI pictures are made and labelled by the project. It is a web app, not part of the extension, and nothing a player does leaves the
+device. Details: [sedar/README.md](sedar/README.md).
+
 ## Files
 ```
 manifest.json     extension settings (Manifest V3)
@@ -92,13 +99,14 @@ welcome.html/js   first-run page with a live demo (demo/ holds its sample images
 privacy.html      privacy policy
 c2pa/             Content Credentials verifier: hidden page, official C2PA library, C2PA trust lists
 classroom/        Mana Asli?, the classroom game (index.html, game.js and share.js; uses detector.js and media.js)
+sedar/            AI Sedar, the real-or-AI picture game: a web app, NOT part of the extension (see sedar/README.md)
 icons/            16, 32, 48 and 128 px icons
 store/            Web Store screenshots, promo tile and listing text
 ```
 
 ## Publish on the Chrome Web Store
 1. **Register as a developer** at the Chrome Web Store Developer Dashboard with your Google account and pay the one-time registration fee.
-2. **Zip the extension**: select the extension files (everything except `store/`, `README.md` and `LICENSE`) and compress them so `manifest.json` sits at the top of the zip.
+2. **Zip the extension**: select the extension files (everything except `store/`, `sedar/`, `README.md` and `LICENSE`) and compress them so `manifest.json` sits at the top of the zip. `sedar/` is a separate web app, with its own pictures, and must not go into the extension.
 3. In the dashboard, click **New item** and upload the zip.
 4. **Store listing**: copy the name, summary, description and permission reasons from `store/STORE_LISTING.md`, and upload the three 1280×800 screenshots and the 440×280 promo tile from `store/`.
 5. **Privacy practices**: state the single purpose ("highlights likely AI-generated writing on web pages"), justify each permission (wording is in `privacy.html`), and declare that you collect no user data.

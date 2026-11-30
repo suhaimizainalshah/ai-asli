@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Sedar: real or AI? A game by AI Asli</title>
+<meta name="description" content="Swipe right for real, left for AI, and say how sure you are. AI Sedar shows how well your confidence matches your accuracy. A game by AI Asli.">
+<meta name="theme-color" content="#fb923c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+/* AI Asli's classroom palette, so the family looks alike */
+:root{--bg:#F4F6F8;--panel:#FFFFFF;--ink:#14202B;--muted:#55626F;--line:#D7DEE4;--a:#F2B33D;--b:#5BC0EB;--ok:#2E9E68;--bad:#D9573F;--accent:#5b4cc4;
+  --real:#1f7fa8;--ai:#b5481f;--font:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1720;--panel:#18222E;--ink:#F3F6F9;--muted:#A7B3BF;--line:#2B3946;--accent:#b3a8ff;--real:#7cc8ea;--ai:#f2a07c;--ok:#5ccc94;--bad:#f08a75}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:17px/1.5 var(--font)}
+body{padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+h1,h2{margin:0;line-height:1.15;letter-spacing:-.01em}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:10px}
+.wrap{max-width:32rem;margin:0 auto;padding:.7rem 1.1rem 1.4rem;display:flex;flex-direction:column;min-height:100dvh}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:.6rem}
+.brand{display:flex;gap:.5rem;align-items:center;font-weight:800}.brand small{font-weight:600;color:var(--muted)}
+.chip{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:.3rem .75rem;font-weight:700;font-size:.85rem}
+.hero{text-align:center;margin:1.2rem 0 .6rem}
+.hero h1{font-size:clamp(1.6rem,7vw,2.1rem)}.hero p{color:var(--muted);margin:.5rem auto 0;max-width:24rem}
+.how{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:.9rem 1rem;margin:.8rem 0}
+.how li{margin:.25rem 0}.how ul{margin:.3rem 0 0;padding-left:1.1rem}
+.big{display:block;width:100%;border:0;border-radius:999px;padding:.95rem 1.2rem;background:var(--accent);color:#fff;font-weight:800;font-size:1.1rem;
+  box-shadow:0 10px 24px rgba(90,70,200,.25)}
+@media (prefers-color-scheme:dark){.big{color:#14112b}}
+.soft{display:block;width:100%;border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:.75rem 1rem;font-weight:700;margin-top:.6rem}
+.link{display:block;margin:.8rem auto 0;border:0;background:none;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-size:.9rem}
+.note{font-size:.84rem;color:var(--muted);text-align:center;margin:.7rem 0 0}
+.spacer{flex:1}
+.progress{font-size:.9rem;color:var(--muted);font-weight:700}
+.stage{position:relative;margin:.8rem 0 .6rem;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.card{position:relative;border-radius:20px;overflow:hidden;background:var(--panel);border:1px solid var(--line);box-shadow:0 14px 34px rgba(20,32,43,.14);
+  transition:transform .25s ease;will-change:transform}
+.card img{display:block;width:100%;height:min(52dvh,26rem);object-fit:cover;pointer-events:none}
+.stamp{position:absolute;top:1rem;padding:.3rem .8rem;border-radius:10px;font-weight:900;font-size:1.3rem;border:3px solid;opacity:0;transition:opacity .1s;background:rgba(255,255,255,.85)}
+.stamp.real{right:1rem;color:var(--real);border-color:var(--real)}.stamp.ai{left:1rem;color:var(--ai);border-color:var(--ai)}
+@media (prefers-color-scheme:dark){.stamp{background:rgba(15,23,32,.85)}}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.choice{border:2px solid;border-radius:16px;padding:.8rem .5rem;background:var(--panel);font-weight:900;font-size:1.05rem}
+.choice.ai{border-color:var(--ai);color:var(--ai)}.choice.real{border-color:var(--real);color:var(--real)}
+.hint{text-align:center;font-size:.82rem;color:var(--muted);margin:.4rem 0 0}
+.sure{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.6rem 0}
+.sure button{border:1.5px solid var(--line);background:var(--panel);border-radius:14px;padding:.65rem .4rem;font-weight:700}
+.sure button b{display:block;font-size:1.1rem}
+.verdict{border-radius:18px;padding:.85rem 1rem;margin:.6rem 0}
+.verdict.ok{background:color-mix(in srgb,var(--ok) 14%,var(--panel));border:1.5px solid var(--ok)}
+.verdict.no{background:color-mix(in srgb,var(--bad) 14%,var(--panel));border:1.5px solid var(--bad)}
+.verdict h2{font-size:1.25rem}.verdict p{margin:.3rem 0 0}
+.made{font-size:.88rem;color:var(--muted);margin:.4rem 0 0;overflow-wrap:anywhere}.made a{color:inherit}
+.score{text-align:center;margin:1rem 0 .4rem}.score b{display:block;font-size:2.6rem;line-height:1}
+.cal{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:.9rem 1rem;margin:.6rem 0}
+.cal h2{font-size:1.1rem;margin-bottom:.5rem}
+.row{display:grid;grid-template-columns:6.5rem 1fr 3.2rem;gap:.5rem;align-items:center;font-size:.88rem;margin:.35rem 0}
+.track{position:relative;height:.8rem;background:var(--line);border-radius:999px;overflow:visible}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--accent)}
+.track em{position:absolute;top:-.25rem;width:3px;height:1.3rem;background:var(--ink);border-radius:2px}
+.lesson{font-weight:700;margin:.6rem 0 0}
+.talk{margin:.4rem 0 0;padding-left:1.1rem;font-size:.92rem}
+.credits li{margin:.5rem 0;font-size:.9rem;overflow-wrap:anywhere}.credits a{color:var(--accent)}
+.setup code{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:.05rem .35rem;font-size:.85rem}
+.setup ol{padding-left:1.2rem}.setup li{margin:.4rem 0}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div id="app"><main class="wrap"><p class="note">Loading…</p></main></div>
+<script>
+(function () {
+'use strict';
+/* ---------------------------------------------------------------------------------------------------------------------
+   AI Sedar ("sedar" means "aware" in Malay): a game by AI Asli.
+   Swipe right for Real, left for AI, then say how sure you are. At the end it shows CALIBRATION: how often you were right at each
+   level of confidence. Most people are more confident than accurate at spotting AI images; seeing that is the lesson. This is a
+   "boost" (building people's own judgement) rather than a nudge.
+   The images and their answers come from credits.json, built by scripts/build_credits.py: real photos from Wikimedia Commons, with
+   their licences checked, and AI images made and labelled by the project. Nothing the player does leaves the device.
+   --------------------------------------------------------------------------------------------------------------------- */
+var ROUNDS = 10, MIN_EACH = 2;
+var LEVELS = [[50, 'guess'], [70, 'fairly'], [90, 'very'], [100, 'certain']];
+
+/* English and Malay. New Malay text: please review it as a native reader. */
+var T = {
+  en: { by: 'a game by AI Asli', title: 'Real or AI?', sub: 'Swipe right if you think a picture is real, left if you think AI made it. Then say how sure you are.',
+    h1: 'How to play', how: ['Swipe right, or tap Real, for a real photo.', 'Swipe left, or tap AI, for an AI-made picture.', 'On a computer, use the arrow keys: → for Real, ← for AI.', 'Then say how sure you are. The surprise comes at the end.'],
+    start: 'Start', credits: 'Image credits', lang: 'Bahasa Melayu', langShort: 'BM', of: function (i, n) { return 'Picture ' + i + ' of ' + n; },
+    real: 'Real', ai: 'AI', swipeHint: '← AI   ·   swipe or tap   ·   Real →', sureQ: 'How sure are you?',
+    guess: 'Just guessing', fairly: 'Fairly sure', very: 'Very sure', certain: 'Certain',
+    right: 'Right!', wrong: 'Not this time', wasReal: 'This is a real photo.', wasAi: 'This was made by AI.', next: 'Next picture', finish: 'See your results',
+    photoBy: 'Photo', licence: 'licence', madeWith: 'Made with', clue: 'Clue:', score: function (s, n) { return s + ' of ' + n + ' right'; },
+    calH: 'Your confidence, against your accuracy', calNone: 'not used', youSaid: 'You said', wereRight: 'right',
+    over: function (lvl, pct) { return 'When you were ' + lvl.toLowerCase() + ', you were right ' + pct + '% of the time.'; },
+    lessonOver: 'Like most people, you were more confident than accurate. That is normal, and worth knowing: AI pictures can now fool our instincts.',
+    lessonGood: 'Your confidence matched your accuracy well. That is rare: well done.',
+    talkH: 'To talk about', talk: ['Which picture fooled you, and why?', 'What clues did you look for? Did they help?', 'Where might a fake picture matter: news, scams, school?', 'How could you check a picture you are unsure about?'],
+    again: 'Play again', home: 'Back to start', privacy: 'Nothing you do here leaves your device.',
+    creditsH: 'Image credits', creditsP: 'Real photos are from Wikimedia Commons, used under their free licences. AI pictures were made for AI Sedar.',
+    setupH: 'Add pictures to start', setupP: 'AI Sedar needs at least ' + MIN_EACH + ' real photos and ' + MIN_EACH + ' AI pictures. To add them:',
+    setup: ['List Wikimedia Commons file names in <code>images/commons-list.txt</code>, one per line.', 'Put AI pictures in <code>images/ai/</code>, each with a <code>.json</code> note saying how it was made.', 'Run <code>python scripts/build_credits.py</code>. It downloads the photos, checks their licences and writes <code>credits.json</code>.'],
+    contentCred: 'Content Credentials (C2PA), checked by AI Asli, can show how some pictures were made.' },
+  ms: { by: 'permainan oleh AI Asli', title: 'Asli atau AI?', sub: 'Leret ke kanan jika anda rasa gambar itu asli, ke kiri jika anda rasa AI yang membuatnya. Kemudian nyatakan sejauh mana anda pasti.',
+    h1: 'Cara bermain', how: ['Leret ke kanan, atau tekan Asli, untuk foto sebenar.', 'Leret ke kiri, atau tekan AI, untuk gambar buatan AI.', 'Di komputer, gunakan kekunci anak panah: → untuk Asli, ← untuk AI.', 'Kemudian nyatakan sejauh mana anda pasti. Kejutannya pada akhir permainan.'],
+    start: 'Mula', credits: 'Kredit gambar', lang: 'English', langShort: 'EN', of: function (i, n) { return 'Gambar ' + i + ' daripada ' + n; },
+    real: 'Asli', ai: 'AI', swipeHint: '← AI   ·   leret atau tekan   ·   Asli →', sureQ: 'Sejauh mana anda pasti?',
+    guess: 'Teka sahaja', fairly: 'Agak pasti', very: 'Sangat pasti', certain: 'Yakin',
+    right: 'Betul!', wrong: 'Kali ini tidak', wasReal: 'Ini foto sebenar.', wasAi: 'Ini dibuat oleh AI.', next: 'Gambar seterusnya', finish: 'Lihat keputusan anda',
+    photoBy: 'Foto', licence: 'lesen', madeWith: 'Dibuat dengan', clue: 'Petunjuk:', score: function (s, n) { return s + ' daripada ' + n + ' betul'; },
+    calH: 'Keyakinan anda, berbanding ketepatan anda', calNone: 'tidak digunakan', youSaid: 'Anda kata', wereRight: 'betul',
+    over: function (lvl, pct) { return 'Apabila anda ' + lvl.toLowerCase() + ', anda betul ' + pct + '% daripada masa itu.'; },
+    lessonOver: 'Seperti kebanyakan orang, anda lebih yakin daripada tepat. Itu biasa, dan wajar diketahui: gambar AI kini boleh memperdaya naluri kita.',
+    lessonGood: 'Keyakinan anda sepadan dengan ketepatan anda. Itu jarang berlaku: syabas.',
+    talkH: 'Untuk dibincangkan', talk: ['Gambar mana yang memperdaya anda, dan mengapa?', 'Petunjuk apa yang anda cari? Adakah ia membantu?', 'Di mana gambar palsu boleh memberi kesan: berita, penipuan, sekolah?', 'Bagaimana anda boleh menyemak gambar yang anda ragu-ragu?'],
+    again: 'Main lagi', home: 'Kembali ke permulaan', privacy: 'Tiada apa yang anda lakukan di sini keluar dari peranti anda.',
+    creditsH: 'Kredit gambar', creditsP: 'Foto sebenar diambil daripada Wikimedia Commons, digunakan di bawah lesen bebasnya. Gambar AI dibuat untuk AI Sedar.',
+    setupH: 'Tambah gambar untuk bermula', setupP: 'AI Sedar memerlukan sekurang-kurangnya ' + MIN_EACH + ' foto sebenar dan ' + MIN_EACH + ' gambar AI. Untuk menambahnya:',
+    setup: ['Senaraikan nama fail Wikimedia Commons dalam <code>images/commons-list.txt</code>, satu setiap baris.', 'Letakkan gambar AI dalam <code>images/ai/</code>, setiap satu dengan nota <code>.json</code> tentang cara ia dibuat.', 'Jalankan <code>python scripts/build_credits.py</code>. Ia memuat turun foto, menyemak lesen dan menulis <code>credits.json</code>.'],
+    contentCred: 'Bukti Kandungan (C2PA), disemak oleh AI Asli, boleh menunjukkan cara sesetengah gambar dibuat.' }
+};
+T.ms.lvl = { guess: 'meneka sahaja', fairly: 'agak pasti', very: 'sangat pasti', certain: 'yakin' };
+
+var KEY = 'ai-sedar-v1', $ = function (id) { return document.getElementById(id); }, app = $('app');
+var store = (function () { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+if (!store.lang) store.lang = /^ms|^id/.test(navigator.language || '') ? 'ms' : 'en';
+function t(k) { return T[store.lang][k]; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+
+var IMAGES = [], game = null;
+var ICON = '<svg viewBox="0 0 128 128" width="30" height="30" aria-hidden="true"><use href="#mark"/></svg>';
+
+function bar() {
+  return '<div class="bar"><span class="brand">' + ICON + '<span>AI Sedar <small>· ' + esc(t('by')) + '</small></span></span>' +
+         '<button class="chip" id="lang" aria-label="' + esc(t('lang')) + '">' + esc(t('langShort')) + '</button></div>';
+}
+function wireBar(again) {
+  $('lang').onclick = function () { store.lang = store.lang === 'en' ? 'ms' : 'en'; save(); document.documentElement.lang = store.lang === 'ms' ? 'ms' : 'en-GB'; again(); };
+}
+
+/* ---- the start screen, or set-up steps if there are not enough pictures yet ---- */
+function home() {
+  var reals = IMAGES.filter(function (i) { return i.kind === 'real'; }).length, ais = IMAGES.filter(function (i) { return i.kind === 'ai'; }).length;
+  if (reals < MIN_EACH || ais < MIN_EACH) {
+    app.innerHTML = '<main class="wrap">' + bar() + '<div class="hero"><h1>' + esc(t('setupH')) + '</h1><p>' + esc(t('setupP')) + '</p></div>' +
+      '<div class="how setup"><ol>' + t('setup').map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol></div>' +
+      '<p class="note">' + reals + ' / ' + ais + '</p></main>';
+    wireBar(home); return;
+  }
+  app.innerHTML = '<main class="wrap">' + bar() + '<div class="hero"><h1>' + esc(t('title')) + '</h1><p>' + esc(t('sub')) + '</p></div>' +
+    '<div class="how"><strong>' + esc(t('h1')) + '</strong><ul>' + t('how').map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>' +
+    '<div class="spacer"></div><button class="big" id="start">' + esc(t('start')) + '</button>' +
+    '<button class="link" id="credits">' + esc(t('credits')) + '</button><p class="note">' + esc(t('privacy')) + '</p></main>';
+  wireBar(home);
+  $('start').onclick = start; $('credits').onclick = credits;
+}
+
+/* ---- a game: up to ten pictures, balanced between real and AI where possible ---- */
+function start() {
+  var reals = shuffle(IMAGES.filter(function (i) { return i.kind === 'real'; })), ais = shuffle(IMAGES.filter(function (i) { return i.kind === 'ai'; }));
+  var n = Math.min(ROUNDS, reals.length + ais.length), half = Math.floor(n / 2);
+  var pick = reals.slice(0, Math.min(reals.length, n - Math.min(ais.length, half))).concat(ais.slice(0, Math.min(ais.length, half)));
+  while (pick.length < n) { var more = reals.length > ais.length ? reals : ais; pick.push(more[pick.length % more.length]); }
+  game = { items: shuffle(pick), i: 0, answers: [] };
+  round();
+}
+
+function round() {
+  var item = game.items[game.i];
+  app.innerHTML = '<main class="wrap">' + bar() + '<p class="progress">' + esc(t('of')(game.i + 1, game.items.length)) + '</p>' +
+    '<div class="stage" id="stage"><div class="card" id="card"><img src="' + esc(item.file) + '" alt="' + esc(item.alt || '') + '">' +
+    '<span class="stamp ai" id="stampAi">' + esc(t('ai')) + '</span><span class="stamp real" id="stampReal">' + esc(t('real')) + '</span></div></div>' +
+    '<div class="choices"><button class="choice ai" id="pickAi">← ' + esc(t('ai')) + '</button><button class="choice real" id="pickReal">' + esc(t('real')) + ' →</button></div>' +
+    '<p class="hint" aria-hidden="true">' + esc(t('swipeHint')) + '</p></main>';
+  wireBar(round);
+  $('pickAi').onclick = function () { choose('ai'); };
+  $('pickReal').onclick = function () { choose('real'); };
+  swipe($('card'));
+  document.onkeydown = function (e) { if (e.key === 'ArrowLeft') choose('ai'); if (e.key === 'ArrowRight') choose('real'); };
+}
+
+/* Swipe: drag the card; past a third of its width, it counts as a choice. Right is Real, left is AI. */
+function swipe(card) {
+  var x0 = null, dx = 0, w = card.offsetWidth || 300;
+  card.addEventListener('pointerdown', function (e) { x0 = e.clientX; dx = 0; card.setPointerCapture(e.pointerId); card.style.transition = 'none'; });
+  card.addEventListener('pointermove', function (e) {
+    if (x0 === null) return;
+    dx = e.clientX - x0;
+    card.style.transform = 'translateX(' + dx + 'px) rotate(' + (dx / w * 12) + 'deg)';
+    $('stampReal').style.opacity = Math.max(0, Math.min(1, dx / (w / 3)));
+    $('stampAi').style.opacity = Math.max(0, Math.min(1, -dx / (w / 3)));
+  });
+  function end() {
+    if (x0 === null) return;
+    x0 = null; card.style.transition = '';
+    if (Math.abs(dx) > w / 3) { card.style.transform = 'translateX(' + (dx > 0 ? w * 1.4 : -w * 1.4) + 'px) rotate(' + (dx > 0 ? 18 : -18) + 'deg)'; choose(dx > 0 ? 'real' : 'ai'); }
+    else { card.style.transform = ''; $('stampReal').style.opacity = 0; $('stampAi').style.opacity = 0; }
+  }
+  card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
+}
+
+function choose(said) {
+  document.onkeydown = null; buzz(15);
+  app.innerHTML = '<main class="wrap">' + bar() + '<p class="progress">' + esc(t('of')(game.i + 1, game.items.length)) + '</p>' +
+    '<div class="hero" style="margin-top:2rem"><h1>' + esc(t('sureQ')) + '</h1><p>' + esc(said === 'real' ? t('real') : t('ai')) + '</p></div>' +
+    '<div class="sure">' + LEVELS.map(function (l) { return '<button data-sure="' + l[0] + '"><b>' + l[0] + '%</b>' + esc(t(l[1])) + '</button>'; }).join('') + '</div></main>';
+  wireBar(function () { choose(said); });
+  document.querySelectorAll('[data-sure]').forEach(function (b) { b.onclick = function () { reveal(said, parseInt(b.dataset.sure, 10)); }; });
+  document.querySelector('[data-sure]').focus();
+}
+
+function madeLine(item) {
+  if (item.kind === 'real') {
+    return esc(t('photoBy')) + ': ' + esc(item.author || '?') + ', <a href="' + esc(item.source) + '" target="_blank" rel="noopener">Wikimedia Commons</a>, ' +
+      (item.licence_url ? '<a href="' + esc(item.licence_url) + '" target="_blank" rel="noopener">' + esc(item.licence) + '</a>' : esc(item.licence)) + (item.changes ? ' (' + esc(item.changes) + ')' : '');
+  }
+  return esc(t('madeWith')) + ' ' + esc(item.tool || 'AI') + (item.made ? ', ' + esc(item.made) : '') + (item.author ? ', ' + esc(item.author) : '');
+}
+
+function reveal(said, sure) {
+  var item = game.items[game.i], ok = said === item.kind;
+  game.answers.push({ ok: ok, sure: sure, kind: item.kind });
+  buzz(ok ? [20, 40, 20] : 60);
+  var last = game.i === game.items.length - 1;
+  app.innerHTML = '<main class="wrap">' + bar() + '<p class="progress">' + esc(t('of')(game.i + 1, game.items.length)) + '</p>' +
+    '<div class="card" style="margin-top:.6rem"><img src="' + esc(item.file) + '" alt="' + esc(item.alt || '') + '" style="height:min(34dvh,18rem)"></div>' +
+    '<div class="verdict ' + (ok ? 'ok' : 'no') + '"><h2>' + esc(ok ? t('right') : t('wrong')) + '</h2><p>' + esc(item.kind === 'real' ? t('wasReal') : t('wasAi')) + '</p>' +
+    (item.clue ? '<p><strong>' + esc(t('clue')) + '</strong> ' + esc(item.clue) + '</p>' : '') + '<p class="made">' + madeLine(item) + '</p></div>' +
+    '<div class="spacer"></div><button class="big" id="next">' + esc(last ? t('finish') : t('next')) + '</button></main>';
+  wireBar(function () { reveal_(); });
+  function reveal_() { game.answers.pop(); reveal(said, sure); }
+  $('next').onclick = function () { if (last) results(); else { game.i++; round(); } };
+  $('next').focus();
+}
+
+/* ---- the results: calibration, the lesson, and things to talk about ---- */
+function results() {
+  var a = game.answers, right = a.filter(function (x) { return x.ok; }).length;
+  var rows = LEVELS.map(function (l) {
+    var at = a.filter(function (x) { return x.sure === l[0]; }), pct = at.length ? Math.round(100 * at.filter(function (x) { return x.ok; }).length / at.length) : null;
+    return { level: l, n: at.length, pct: pct };
+  });
+  /* the lesson: compare confidence with accuracy where it matters most, at the highest confidence used at least twice (or once) */
+  var used = rows.filter(function (r) { return r.n; }), sure = used.filter(function (r) { return r.level[0] >= 90 && r.n >= 2; })[0] || used[used.length - 1];
+  var avgSure = a.reduce(function (s, x) { return s + x.sure; }, 0) / a.length, acc = 100 * right / a.length, over = avgSure - acc > 10;
+  var lvlName = function (l) { return store.lang === 'ms' ? T.ms.lvl[l[1]] : t(l[1]); };
+  app.innerHTML = '<main class="wrap">' + bar() + '<div class="score"><b>' + esc(t('score')(right, a.length)) + '</b></div>' +
+    '<div class="cal"><h2>' + esc(t('calH')) + '</h2>' + rows.map(function (r) {
+      return '<div class="row"><span>' + esc(t(r.level[1])) + ' (' + r.level[0] + '%)</span><span class="track" role="img" aria-label="' +
+        esc(r.pct === null ? t('calNone') : t('youSaid') + ' ' + r.level[0] + '%, ' + r.pct + '% ' + t('wereRight')) + '">' +
+        (r.pct === null ? '' : '<i style="width:' + r.pct + '%"></i>') + '<em style="left:calc(' + r.level[0] + '% - 1px)"></em></span>' +
+        '<span>' + (r.pct === null ? '–' : r.pct + '%') + '</span></div>';
+    }).join('') +
+    (sure && sure.pct !== null ? '<p class="lesson">' + esc(t('over')(lvlName(sure.level), sure.pct)) + '</p>' : '') +
+    '<p>' + esc(over ? t('lessonOver') : t('lessonGood')) + '</p></div>' +
+    '<div class="cal"><h2>' + esc(t('talkH')) + '</h2><ul class="talk">' + t('talk').map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
+    '<p class="made">' + esc(t('contentCred')) + '</p></div>' +
+    '<div class="spacer"></div><button class="big" id="again">' + esc(t('again')) + '</button><button class="soft" id="home">' + esc(t('home')) + '</button></main>';
+  wireBar(results);
+  $('again').onclick = start; $('home').onclick = home;
+  store.played = (store.played || 0) + 1; save();
+}
+
+function credits() {
+  app.innerHTML = '<main class="wrap">' + bar() + '<div class="hero"><h1>' + esc(t('creditsH')) + '</h1><p>' + esc(t('creditsP')) + '</p></div>' +
+    '<ul class="how credits">' + IMAGES.map(function (i) { return '<li><strong>' + esc(i.title || i.file) + '</strong><br>' + madeLine(i) + '</li>'; }).join('') + '</ul>' +
+    '<div class="spacer"></div><button class="soft" id="home">' + esc(t('home')) + '</button></main>';
+  wireBar(credits); $('home').onclick = home;
+}
+
+/* the mark, defined once: AI Asli's eye, its iris half pixels (AI) and half smooth (real) */
+document.body.insertAdjacentHTML('afterbegin', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
+  '<linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcd34d"/><stop offset=".5" stop-color="#fb923c"/><stop offset="1" stop-color="#f472b6"/></linearGradient>' +
+  '<g id="mark"><rect x="4" y="4" width="120" height="120" rx="28" fill="url(#sg)"/><ellipse cx="64" cy="68" rx="46" ry="26" fill="#1d1d1f"/>' +
+  '<path d="M64 50 A18 18 0 0 1 64 86 Z" fill="#fff"/>' +
+  '<rect x="46" y="50" width="6" height="6" fill="#fff"/><rect x="52" y="50" width="6" height="6" fill="#fff"/><rect x="58" y="50" width="6" height="6" fill="#fff"/>' +
+  '<rect x="46" y="56" width="6" height="6" fill="#fff"/><rect x="52" y="56" width="6" height="6" fill="#fff"/><rect x="58" y="56" width="6" height="6" fill="#fff"/>' +
+  '<rect x="46" y="62" width="6" height="6" fill="#fff"/><rect x="52" y="62" width="6" height="6" fill="#fff"/><rect x="46" y="68" width="6" height="6" fill="#fff"/>' +
+  '<rect x="52" y="68" width="6" height="6" fill="#fff"/><rect x="46" y="74" width="6" height="6" fill="#fff"/><rect x="52" y="74" width="6" height="6" fill="#fff"/>' +
+  '<rect x="58" y="74" width="6" height="6" fill="#fff"/><rect x="46" y="80" width="6" height="6" fill="#fff"/><rect x="52" y="80" width="6" height="6" fill="#fff"/><rect x="58" y="80" width="6" height="6" fill="#fff"/>' +
+  '<circle cx="64" cy="68" r="7" fill="#1d1d1f"/><path d="M98 14 C100 26 102 28 114 30 C102 32 100 34 98 46 C96 34 94 32 82 30 C94 28 96 26 98 14 Z" fill="#fff"/></g></defs></svg>');
+
+document.documentElement.lang = store.lang === 'ms' ? 'ms' : 'en-GB';
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+window.__sedar = { store: function () { return store; }, game: function () { return game; }, images: function () { return IMAGES; } };
+fetch('credits.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : { images: [] }; }).catch(function () { return { images: [] }; })
+  .then(function (c) { IMAGES = (c.images || []).filter(function (i) { return i.file && (i.kind === 'real' || i.kind === 'ai'); }); home(); });
+})();
+</script>
+</body>
+</html>
