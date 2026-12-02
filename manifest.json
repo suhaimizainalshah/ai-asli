@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "AI Asli: AI Text, Image and Video Checker",
   "short_name": "AI Asli",
-  "version": "1.4.0",
-  "description": "Spots text, images and videos likely made with AI, checks Content Credentials, and explains why. Runs on your device.",
+  "version": "1.5.0",
+  "description": "Spots text, images and videos likely made with AI, checks Content Credentials, reads machine-readable AI marking, and explains why. Runs on your device.",
   "action": {
     "default_popup": "popup.html",
     "default_title": "AI Asli: check this page for AI-made content",

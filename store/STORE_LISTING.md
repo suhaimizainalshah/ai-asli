@@ -11,11 +11,15 @@ Spots writing, images and videos likely made with AI, checks Content Credentials
 ## Description
 AI Asli helps you spot AI slop on the web, and keep it out of your own writing.
 
+WHAT’S NEW IN 1.5
+• Machine-readable AI marking (EU AI Act, Article 50(2)): content the page labels as AI-generated is shown as Marked, in green, never as a percentage. AI Asli reads the mark from the page itself (data-ai-generated="true") and from replies the page receives while you scan ("ai_generated": true in JSON).
+
 WHAT’S NEW IN 1.4
 • Mana Asli?, a classroom game built in (open it from the popup). “Mana Asli?” is Malay for “Which is genuine?” or “Where’s the original?”: students guess which passage or picture is human-made and which is AI, then discuss the clues. Teachers can copy a link for students who don’t have the extension.
 
 HIGHLIGHTS ON ANY PAGE
 • Passages scoring above 50% are highlighted: yellow (possibly), orange (likely), pink (very likely).
+• Content the page itself marks as AI-generated is outlined in green and shown as Marked.
 • Hover any highlight to see the likelihood and exactly why: overused chatbot phrases, uniform sentence rhythm, template contrasts, leftover chatbot text.
 • Giveaway phrases are underlined.
 

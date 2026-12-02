@@ -23,6 +23,7 @@ async function injectAndScan() {
   const s = await chrome.storage.sync.get(DEF);
   await chrome.scripting.insertCSS({ target: { tabId: tab.id }, files: ["content.css"] });
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["detector.js", "media.js", "content.js"] });
+  try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", files: ["network-hook.js"] }); } catch {}
   return chrome.tabs.sendMessage(tab.id, { type: "scan", settings: s });
 }
 async function scan() {
@@ -33,17 +34,31 @@ async function scan() {
 function show(st) {
   const r = $("#results"); r.hidden = false; $("#hero").hidden = true; $("#shortcut").hidden = true;
   if (!st || st.error) { r.innerHTML = `<div class="note">This page can’t be scanned. Chrome blocks extensions on its own pages and the Web Store.</div>`; return; }
-  const verdict = st.page >= 65 ? "Much of this page reads like AI writing" : st.page > 50 ? "Parts of this page read like AI writing" : st.flagged ? "Mostly human-sounding, with some AI-like passages" : st.scanned ? "Reads as human-written" : "No passages long enough to judge";
   const m = st.media || { checked: 0, flagged: 0, items: [] };
+  const mk = st.marked || { count: 0, human: 0, items: [] };
+  const net = st.network || { count: 0, items: [] };
+  const verdict = (mk.count || net.count) && !st.flagged && !m.flagged ? "Marked as AI-generated" : st.page >= 65 ? "Much of this page reads like AI writing" : st.page > 50 ? "Parts of this page read like AI writing" : st.flagged ? "Mostly human-sounding, with some AI-like passages" : st.scanned ? "Reads as human-written" : "No passages long enough to judge";
   let h = `<div class="card score">${ring(st.page)}<div><div class="verdict">${verdict}</div><div class="chips">
     ${st.bands.p ? `<span class="chip"><i class="p"></i>${st.bands.p} very likely</span>` : ""}${st.bands.o ? `<span class="chip"><i class="o"></i>${st.bands.o} likely</span>` : ""}${st.bands.y ? `<span class="chip"><i class="y"></i>${st.bands.y} possibly</span>` : ""}
     ${!st.flagged ? `<span class="chip"><i class="n"></i>${st.scanned} passages checked</span>` : ""}</div>
-    <p class="muted" style="margin-top:6px">${st.flagged} of ${st.scanned} passages${m.checked ? `, ${m.flagged} of ${m.checked} images and videos` : ""} flagged</p></div></div>`;
+    <p class="muted" style="margin-top:6px">${st.flagged} of ${st.scanned} passages${m.checked ? `, ${m.flagged} of ${m.checked} images and videos` : ""} flagged${mk.count || net.count ? `, plus ${mk.count + net.count} marked as AI-generated` : ""}</p></div></div>`;
+  /* Machine-readable AI marking (EU AI Act, Article 50(2)): a label the provider
+     put there, shown as "Marked", never as a percentage. Network replies are only
+     seen from when you started scanning. */
+  if (mk.count || mk.human || net.count) {
+    const bits = [];
+    if (mk.count) bits.push(`${mk.count} item${mk.count > 1 ? "s" : ""} on this page ${mk.count > 1 ? "carry" : "carries"} a machine-readable AI mark`);
+    if (net.count) bits.push(`${net.count} ${net.count > 1 ? "replies" : "reply"} received while scanning ${net.count > 1 ? "were" : "was"} marked AI-generated`);
+    if (mk.human) bits.push(`${mk.human} item${mk.human > 1 ? "s" : ""} marked as human-made`);
+    h += `<div class="card"><div class="verdict">Marked as AI-generated</div><p class="muted" style="margin:6px 0 0">${bits.join("; ")}. This is the label the provider put there under the EU AI Act (Article 50(2)), not a style guess. No mark does not mean human-made: most AI content is unmarked.</p></div>`;
+    if (mk.items?.length) h += `<h3>Marked on the page</h3><div class="list">${mk.items.map(p => `<button class="item" data-focus="marked" data-i="${p.i}"><span class="pill" style="background:var(--ok);color:#fff">Marked</span><span class="txt">${esc(p.excerpt)}…</span></button>`).join("")}</div>`;
+    if (net.items?.length) h += `<h3>Marked in network replies</h3><div class="list">${net.items.map(n => `<div class="item"><span class="pill" style="background:var(--ok);color:#fff">Marked</span><span class="txt">${esc(n.url)}</span></div>`).join("")}</div>`;
+  }
   if (st.passages?.length) h += `<h3>Most AI-like passages</h3><div class="list">${st.passages.map(p => `<button class="item" data-focus="text" data-i="${p.i}"><span class="pill" style="background:${COL[band(p.score)]}">${p.score}%</span><span class="txt">${esc(p.excerpt)}…</span></button>`).join("")}</div>`;
   if (m.items?.length) h += `<h3>Images and videos</h3><div class="list">${m.items.map(x => `<button class="item mediaRow" data-focus="media" data-i="${x.i}">${x.thumb && !/^blob:/.test(x.thumb) ? `<img class="thumb" src="${esc(x.thumb)}" alt="">` : `<span class="thumb"></span>`}<span class="txt">${esc(x.reason)}</span><span class="pill" style="background:${COL[band(x.score)]}">${x.score}%</span></button>`).join("")}</div>`;
   if (m.checked && !m.flagged) h += `<p class="muted">No AI evidence in ${m.checked} image${m.checked > 1 ? "s" : ""} or video${m.checked > 1 ? "s" : ""}${m.stripped ? `. ${m.stripped} came through an image service that removes hidden AI labels, so they could only be checked partly` : ""}. Right-click any image to check it in detail.</p>`;
   if (m.needPermission) h += `<div class="note"><span>For a deeper check of images, AI Asli can read their hidden details (like Content Credentials). <button class="ghost" id="grantDeep" style="margin-top:6px">Allow image details</button></span></div>`;
-  if (st.flagged || m.flagged) h += `<p class="muted">Hover any highlight on the page to see why it was flagged.</p>`;
+  if (st.flagged || m.flagged || mk.count) h += `<p class="muted">Hover any highlight on the page to see why it was flagged.</p>`;
   h += `<div class="row"><button class="ghost" id="clearHere">Remove highlights</button><button class="ghost" id="rescan">Scan again</button></div>`;
   r.innerHTML = h; $("#scan").hidden = true;
   $("#clearHere").onclick = async () => { try { await chrome.tabs.sendMessage(tab.id, { type: "clear" }); } catch {} r.hidden = true; $("#hero").hidden = false; $("#shortcut").hidden = false; $("#scan").hidden = false; $("#scan").textContent = "Scan this page"; };

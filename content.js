@@ -6,7 +6,7 @@
   const D = globalThis.AIAsliDetector, MD = globalThis.AIAsliMedia;
   const SKIP = "script,style,noscript,textarea,input,select,code,pre,svg,math,[contenteditable=''],[contenteditable='true'],.aiasli-ui";
   const BLOCK = "p,li,blockquote,dd,td,th,figcaption,h1,h2,h3,h4,h5,h6,div,article,section,span";
-  const state = { flagged: [], marks: [], media: [], observer: null, settings: { threshold: 50, phrases: true, watch: true, media: true }, lastStats: null, scanning: false };
+  const state = { flagged: [], marks: [], media: [], marked: [], network: [], observer: null, settings: { threshold: 50, phrases: true, watch: true, media: true }, lastStats: null, scanning: false, netToastAt: 0 };
   const band = s => (s >= 80 ? "p" : s >= 65 ? "o" : "y");
   const COLORS = { y: "rgba(230,190,0,.95)", o: "rgba(255,130,20,.95)", p: "rgba(235,70,150,.95)" };
   const label = s => (s >= 80 ? "Very likely AI" : s >= 65 ? "Likely AI" : "Possibly AI");
@@ -28,8 +28,11 @@
   function clear() {
     state.marks.forEach(m => m.parentNode && m.replaceWith(document.createTextNode(m.textContent))); state.marks = [];
     document.querySelectorAll("[data-aiasli]").forEach(el => { el.classList.remove("aiasli-y", "aiasli-o", "aiasli-p", "aiasli-flash"); delete el.dataset.aiasli; delete el.dataset.aiasliWhy; delete el.dataset.aiasliKind; });
+    document.querySelectorAll("[data-aiasli-marked]").forEach(el => { el.classList.remove("aiasli-marked", "aiasli-flash"); delete el.dataset.aiasliMarked; });
     state.media.forEach(m => { m.el.style.outline = m.prevOutline; m.el.style.outlineOffset = m.prevOffset; m.badge?.remove(); }); state.media = [];
-    state.flagged = []; state.lastStats = null; hideTip(); document.body?.normalize?.();
+    state.flagged = []; state.marked = []; state.lastStats = null; hideTip(); document.body?.normalize?.();
+    // Network findings stay: the replies they came from are gone, and the hook
+    // keeps watching, so a re-scan would only re-add them.
   }
   function markPhrases(el, hits) {
     if (!hits.length) return;
@@ -136,6 +139,50 @@
   function placeBadges() { state.media.forEach(m => { if (!m.badge) return; const r = m.el.getBoundingClientRect(); m.badge.style.left = (r.left + scrollX + 8) + "px"; m.badge.style.top = (r.top + scrollY + 8) + "px"; m.badge.style.display = r.width ? "" : "none"; }); }
   let placeT; addEventListener("resize", () => { clearTimeout(placeT); placeT = setTimeout(placeBadges, 100); });
 
+  /* ---------- machine-readable AI marking (EU AI Act, Article 50(2)) ----------
+     Two ways a page can carry the mark, and AI Asli reads both. The page itself
+     can label content with data-ai-generated="true" on the element (SHEworks does
+     this on its answer). And a reply the page receives while you scan can carry
+     "ai_generated": true in its JSON, which the network hook (network-hook.js,
+     running in the page itself) reports here. A mark is a label the provider put
+     there, not a style guess, so it is shown as "Marked", never as a percentage.
+     The absence of a mark means nothing: most AI content on the web is unmarked. */
+  /* Only an explicit "false", "0" or "no" counts as human-made. Anything else,
+     including a bare attribute with no value, is the marking claim itself. */
+  const MARK_HUMAN = ["false", "0", "no"];
+  const markKind = v => (MARK_HUMAN.includes(String(v ?? "").trim().toLowerCase()) ? "human" : "ai");
+  function scanMarked() {
+    let ai = 0, human = 0;
+    document.querySelectorAll("[data-ai-generated]").forEach(el => {
+      if (el.closest(".aiasli-ui") || el.closest(SKIP)) return;
+      const kind = markKind(el.getAttribute("data-ai-generated"));
+      if (kind === "human") { human++; return; }
+      if (state.marked.length >= 50) return;
+      el.dataset.aiasliMarked = "ai"; el.classList.add("aiasli-marked");
+      state.marked.push({ el, excerpt: (el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 110) }); ai++;
+    });
+    return { ai, human };
+  }
+  /* The hook keeps its findings in its own world and hands each one over as a
+     DOM event, which is the only thing that crosses between worlds: a content
+     script cannot read the page's window properties, and the page cannot read
+     the content script's. The event's detail is the finding. */
+  const netStats = () => ({ count: state.network.length, items: state.network.slice(-8).map(n => ({ url: n.url, via: n.via })) });
+  function refreshAfterNetwork(e) {
+    const f = e?.detail;
+    if (f && typeof f.url === "string" && !state.network.some(n => n.url === f.url && n.at === f.at)) {
+      state.network.push({ url: f.url, via: f.via || "fetch", at: f.at || 0 });
+      if (state.network.length > 20) state.network.splice(0, state.network.length - 20);
+    }
+    if (state.lastStats) { state.lastStats.network = netStats(); state.lastStats.marked = state.lastStats.marked || { count: state.marked.length, human: 0, items: [] }; }
+    say({ type: "badge", count: state.flagged.length + state.media.length + state.marked.length + state.network.length, page: state.lastStats?.page ?? 0, marked: state.marked.length + state.network.length });
+    if (Date.now() - state.netToastAt > 5000) {
+      state.netToastAt = Date.now();
+      toast(`<div class="aiasli-head"><span class="aiasli-chip aiasli-chip-m"></span><strong>Marked as AI-generated</strong></div><div class="aiasli-sub">A reply this page just received carries the machine-readable AI mark (EU AI Act, Article 50(2)). Open AI Asli to see it.</div><p class="aiasli-foot">Click to close.</p>`);
+    }
+  }
+  window.addEventListener("aiasli-network", refreshAfterNetwork);
+
   /* ---------- scan ---------- */
   async function scan(settings) {
     if (state.scanning) return state.lastStats; state.scanning = true;
@@ -152,21 +199,24 @@
           state.flagged.push({ el, score: r.score, excerpt: text.replace(/\s+/g, " ").trim().slice(0, 110) }); if (state.settings.phrases) markPhrases(el, r.hits);
         }
       }
+      const marked = scanMarked();
       const media = state.settings.media ? await scanMedia() : { checked: 0, flagged: 0, needPermission: false };
-      const page = words ? Math.round(weighted / words) : 0, count = state.flagged.length + state.media.length;
+      const page = words ? Math.round(weighted / words) : 0, count = state.flagged.length + state.media.length + marked.ai + state.network.length;
       state.lastStats = {
         scanned, flagged: state.flagged.length, page, host: location.hostname,
         bands: ["y", "o", "p"].reduce((o, k) => ((o[k] = state.flagged.filter(f => band(f.score) === k).length), o), {}),
         passages: state.flagged.map((f, i) => ({ i, score: f.score, excerpt: f.excerpt })).sort((a, b) => b.score - a.score).slice(0, 8),
+        marked: { count: marked.ai, human: marked.human, items: state.marked.map((m, i) => ({ i, excerpt: m.excerpt })).slice(0, 8) },
+        network: netStats(),
         media: { ...media, items: state.media.map((m, i) => ({ i, score: m.score, kind: m.kind, reason: m.reasons[0] || "", thumb: m.kind === "video" ? (m.el.poster || "") : m.url })).sort((a, b) => b.score - a.score).slice(0, 8) },
       };
-      say({ type: "badge", count, page }); say({ type: "history", host: location.hostname, page, flagged: count, scanned });
+      say({ type: "badge", count, page, marked: marked.ai + state.network.length }); say({ type: "history", host: location.hostname, page, flagged: count, scanned });
       if (state.settings.watch) startWatch();
       return state.lastStats;
     } finally { state.scanning = false; }
   }
   function focusItem(kind, i) {
-    const it = kind === "media" ? state.media[i] : state.flagged[i]; if (!it) return;
+    const it = kind === "media" ? state.media[i] : kind === "marked" ? state.marked[i] : state.flagged[i]; if (!it) return;
     it.el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
     it.el.classList.remove("aiasli-flash"); void it.el.offsetWidth; it.el.classList.add("aiasli-flash"); setTimeout(placeBadges, 700);
   }
@@ -177,17 +227,23 @@
     if (!tip) { tip = document.createElement("div"); tip.id = "aiasli-tip"; tip.className = "aiasli-ui aiasli-tip"; tip.setAttribute("role", "tooltip"); document.documentElement.appendChild(tip); }
     if (tipFor !== el) {
       el.setAttribute("aria-describedby", "aiasli-tip");
-      const s = +el.dataset.aiasli, why = JSON.parse(el.dataset.aiasliWhy || "[]"), kind = el.dataset.aiasliKind || "text";
-      const what = kind === "text" ? "this passage was written by AI" : `this ${kind === "gif" ? "GIF" : kind} was made with AI`;
-      tip.innerHTML = `<div class="aiasli-head"><span class="aiasli-chip aiasli-chip-${band(s)}"></span><strong>${s}%</strong><span>${label(s)}</span></div><div class="aiasli-sub">Likelihood ${what}</div>${why.length ? `<ul>${why.map(w => `<li>${String(w).replace(/[<>&]/g, "")}</li>`).join("")}</ul>` : ""}<p class="aiasli-foot">${kind === "text" ? "A style estimate, not proof. Careful writers and people writing in a second language can trigger these signals too." : "Based on the evidence found. Check the original source before sharing."}</p>`;
+      const marked = el.dataset.aiasliMarked;
+      if (marked) {
+        const s = +el.dataset.aiasli || 0, hasScore = el.dataset.aiasli != null;
+        tip.innerHTML = `<div class="aiasli-head"><span class="aiasli-chip aiasli-chip-m"></span><strong>Marked as AI-generated</strong></div><div class="aiasli-sub">The page itself says this was made with AI, under the EU AI Act (Article 50(2)). A label the provider put there, not a style guess.</div>${hasScore ? `<div class="aiasli-sub">Style estimate: ${s}% AI-like.</div>` : ""}<p class="aiasli-foot">No mark does not mean human-made: most AI content is unmarked.</p>`;
+      } else {
+        const s = +el.dataset.aiasli, why = JSON.parse(el.dataset.aiasliWhy || "[]"), kind = el.dataset.aiasliKind || "text";
+        const what = kind === "text" ? "this passage was written by AI" : `this ${kind === "gif" ? "GIF" : kind} was made with AI`;
+        tip.innerHTML = `<div class="aiasli-head"><span class="aiasli-chip aiasli-chip-${band(s)}"></span><strong>${s}%</strong><span>${label(s)}</span></div><div class="aiasli-sub">Likelihood ${what}</div>${why.length ? `<ul>${why.map(w => `<li>${String(w).replace(/[<>&]/g, "")}</li>`).join("")}</ul>` : ""}<p class="aiasli-foot">${kind === "text" ? "A style estimate, not proof. Careful writers and people writing in a second language can trigger these signals too." : "Based on the evidence found. Check the original source before sharing."}</p>`;
+      }
       tipFor = el;
     }
     const pad = 14; tip.classList.add("aiasli-show"); const w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, x + pad)) + "px"; tip.style.top = (y + pad + h > innerHeight ? Math.max(8, y - h - pad) : y + pad) + "px";
   }
   function hideTip() { tipFor?.removeAttribute("aria-describedby"); tip?.classList.remove("aiasli-show"); tipFor = null; }
-  document.addEventListener("mousemove", e => { const el = e.target.closest?.("[data-aiasli]"); if (el) showTip(el, e.clientX, e.clientY); else if (tipFor) hideTip(); }, { passive: true });
-  document.addEventListener("focusin", e => { const el = e.target.closest?.("[data-aiasli]"); if (el) { const r = el.getBoundingClientRect(); showTip(el, r.left, r.bottom); } });
+  document.addEventListener("mousemove", e => { const el = e.target.closest?.("[data-aiasli],[data-aiasli-marked]"); if (el) showTip(el, e.clientX, e.clientY); else if (tipFor) hideTip(); }, { passive: true });
+  document.addEventListener("focusin", e => { const el = e.target.closest?.("[data-aiasli],[data-aiasli-marked]"); if (el) { const r = el.getBoundingClientRect(); showTip(el, r.left, r.bottom); } });
   addEventListener("scroll", hideTip, { passive: true });
 
   /* ---------- keep up with new content ---------- */

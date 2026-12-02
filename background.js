@@ -4,6 +4,10 @@ const FILES = ["detector.js", "media.js", "content.js"];
 async function inject(tabId) {
   await chrome.scripting.insertCSS({ target: { tabId }, files: ["content.css"] });
   await chrome.scripting.executeScript({ target: { tabId }, files: FILES });
+  /* The network hook runs in the page itself (MAIN world), where it can see the
+     page's own fetch and XMLHttpRequest calls. It is loaded on every scan, and
+     patches each page once; a failure here must not break the scan. */
+  try { await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", files: ["network-hook.js"] }); } catch {}
 }
 const DEF = { threshold: 50, phrases: true, watch: true, media: true, auto: false, skip: "" };
 const settings = () => chrome.storage.sync.get(DEF);
@@ -83,7 +87,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === "badge" && sender.tab?.id != null) {
     chrome.action.setBadgeText({ tabId: sender.tab.id, text: msg.count ? String(msg.count) : "" });
     chrome.action.setBadgeBackgroundColor({ tabId: sender.tab.id, color: msg.count ? "#D6336C" : "#2F855A" });
-    chrome.action.setTitle({ tabId: sender.tab.id, title: msg.count ? `AI Asli: ${msg.count} item${msg.count > 1 ? "s" : ""} flagged, page estimate ${msg.page ?? 0}%` : "AI Asli: nothing flagged" });
+    chrome.action.setTitle({ tabId: sender.tab.id, title: msg.count ? `AI Asli: ${msg.count} item${msg.count > 1 ? "s" : ""} flagged${msg.marked ? `, ${msg.marked} marked as AI-generated` : ""}, page estimate ${msg.page ?? 0}%` : "AI Asli: nothing flagged" });
   }
   if (msg.type === "history") {
     chrome.storage.local.get({ history: [] }).then(({ history }) => {
