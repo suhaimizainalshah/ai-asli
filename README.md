@@ -12,7 +12,14 @@ Made by [AI Benar Advisory](https://suhaimizainalshah.github.io/AI-Benar-Advisor
 | Translucent orange | 65–79% (likely AI) |
 | Pink | 80% and above (very likely AI) |
 
-Only items scoring **above 50%** are highlighted; you can raise the threshold in Settings.
+Only items scoring **above 50%** are highlighted; you can raise the threshold in Settings. Content the page itself labels as AI-generated gets a green edge instead of a colour band: see [Machine-readable AI marking](#machine-readable-ai-marking-eu-ai-act-article-502) below.
+
+## Machine-readable AI marking (EU AI Act, Article 50(2))
+From 2 August 2026, providers of AI systems must mark AI-generated output in a machine-readable format, so it can be detected as artificially generated (Article 50(2); the grace period for systems already on the market before 2 August 2026 ended 2 December 2026). AI Asli reads the mark two ways, and shows it as **Marked**, never as a percentage, because a mark is a label the provider put there, not a style guess:
+- **On the page:** an element labelled `data-ai-generated="true"` (the way SHEworks marks its answers, for example). AI Asli outlines it in green and says so on hover; items labelled `data-ai-generated="false"` are counted as marked human-made, not flagged.
+- **In network replies:** a reply the page receives while you scan can carry `"ai_generated": true` in its JSON. In Manifest V3 `chrome.webRequest` cannot read a reply body, so AI Asli loads a small hook (`network-hook.js`) into the page itself when you scan, which watches the page's own `fetch` and `XMLHttpRequest` calls and reports only replies carrying the mark. It never changes a request or a reply, reads the reply on your device, and keeps only the address of a reply that was marked.
+
+**Limits:** replies sent before you start scanning are not seen, so content already on the page is covered by the page check instead. And the absence of a mark means nothing: most AI content on the web is unmarked, and a mark is only as honest as the provider that put it there.
 
 ## How images were made: context labels
 Besides evidence of AI generation, AI Asli reads the standard IPTC “digital source type” labels that explain how an image was made, and shows them as reasons without raising the AI score: **edited by a person**, **algorithmically enhanced** (such as background removal), and **captured with a camera** (which lowers the score). It also recognises images saved with **Little Light Lit**, which writes these labels honestly, lists any AI-assisted steps, and never removes an AI label that came with the original photo.
@@ -54,6 +61,7 @@ This notice appears with every writing check, in the welcome guide, and in the d
 
 ## Features
 - **This page:** scan with one click or **Alt+Shift+S**. You get an overall score ring, counts by colour, and a list of the most AI-like passages and media; click any item to jump to it on the page.
+- **Machine-readable AI marking:** content the page labels as AI-generated under the EU AI Act (Article 50(2)) is shown as **Marked**, in green: read from the page itself (`data-ai-generated="true"`) and from replies the page receives while you scan (`"ai_generated": true` in JSON). See the section above.
 - **Hover explanations:** every highlight shows its likelihood and the top reasons, such as overused chatbot phrases, uniform sentence rhythm, "It's not just X, it's Y" templates, stacked "Moreover/Furthermore" openers, em-dash habits, or leftover chatbot text ("I hope this helps").
 - **Giveaway phrases underlined** inside flagged passages.
 - **Images, GIFs and videos:** flagged when there is evidence of AI generation: Content Credentials (C2PA) or IPTC "trained algorithmic media" labels, Stable Diffusion or ComfyUI settings, generator names in metadata (Midjourney, DALL·E, Firefly, Imagen, Flux and others), links to AI image services, typical generator image sizes, and "AI-generated" labels nearby. Camera details lower the score. Each flagged item gets a badge and hover reasons.
@@ -69,6 +77,7 @@ This notice appears with every writing check, in the welcome guide, and in the d
 ## Honest limits
 - **Text:** the score is a style estimate, not proof. No detector can reliably prove text is AI-written, and style signals also appear in formal writing and in writing by people using a second language. Don't use it as the sole basis for judging anyone.
 - **Media:** AI Asli only finds *evidence* AI media carries. Most AI images online have their metadata removed, and invisible watermarks such as SynthID can't be read by an extension, so "no evidence" doesn't mean human-made. A Content Credentials manifest is read, not cryptographically verified: it reports what the signer claims, and a forged manifest is possible, so it is a reason to look closer, not proof.
+- **Marking:** a machine-readable AI mark is a label the provider put there, and the absence of one means nothing: most AI content on the web is unmarked. Network replies are only seen from when you start scanning.
 
 ## Try it locally (2 minutes)
 1. Download or clone this repository.
@@ -92,6 +101,7 @@ manifest.json     extension settings (Manifest V3)
 detector.js       text scoring, sentence analysis, giveaway phrases and word swaps
 media.js          image, GIF and video evidence checks
 content.js        page scanning, highlights, media badges and hover explanations
+network-hook.js   watches the page's own fetch and XMLHttpRequest replies for the machine-readable AI mark ("ai_generated": true); runs in the page itself, loaded on scan
 content.css       highlight colours, badges and tooltip styles
 background.js     badge, right-click menu, shortcut, media metadata, history, auto-scan
 popup.html/js     the toolbar panel: This page, Check writing, Settings

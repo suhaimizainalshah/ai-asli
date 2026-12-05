@@ -4,6 +4,11 @@
 .aiasli-o{background-color:rgba(255,150,40,.28)!important;box-shadow:inset 3px 0 0 rgba(255,130,20,.95)}
 .aiasli-p{background-color:rgba(255,105,180,.28)!important;box-shadow:inset 3px 0 0 rgba(235,70,150,.95)}
 mark.aiasli-phrase{background:transparent!important;color:inherit!important;text-decoration:underline wavy rgba(200,40,120,.75);text-decoration-thickness:1.5px;text-underline-offset:3px;padding:0}
+/* Machine-readable AI marking (EU AI Act, Article 50(2)): a label the provider put
+   there, not a likelihood, so it gets its own colour, green, not the yellow,
+   orange and pink of the style estimates. */
+.aiasli-marked{border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone;background-color:rgba(47,158,106,.14)!important;box-shadow:inset 3px 0 0 rgba(47,158,106,.95);cursor:help}
+.aiasli-chip-m{background:#2f9e6a}
 .aiasli-tip,.aiasli-toast{position:fixed;z-index:2147483647;max-width:340px;padding:12px 14px;border-radius:12px;background:#1b1f24;color:#f1f3f5;font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 14px 40px -12px rgba(0,0,0,.5);opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;pointer-events:none;text-align:left;letter-spacing:normal;text-transform:none}
 .aiasli-tip.aiasli-show,.aiasli-toast.aiasli-show{opacity:1;transform:none}
 .aiasli-toast{right:16px;bottom:16px;pointer-events:auto}
