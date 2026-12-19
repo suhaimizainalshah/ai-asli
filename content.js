@@ -178,7 +178,7 @@
     say({ type: "badge", count: state.flagged.length + state.media.length + state.marked.length + state.network.length, page: state.lastStats?.page ?? 0, marked: state.marked.length + state.network.length });
     if (Date.now() - state.netToastAt > 5000) {
       state.netToastAt = Date.now();
-      toast(`<div class="aiasli-head"><span class="aiasli-chip aiasli-chip-m"></span><strong>Marked as AI-generated</strong></div><div class="aiasli-sub">A reply this page just received carries the machine-readable AI mark (EU AI Act, Article 50(2)). Open AI Asli to see it.</div><p class="aiasli-foot">Click to close.</p>`);
+      toast(`<div class="aiasli-head"><span class="aiasli-chip aiasli-chip-m"></span><strong>Marked as AI-generated (page-asserted)</strong></div><div class="aiasli-sub">A reply this page just received is reported as carrying the machine-readable AI mark (EU AI Act, Article 50(2)). This report comes through the page itself, so treat it as the page’s assertion, not independent proof. Open AI Asli to see it.</div><p class="aiasli-foot">Click to close.</p>`);
     }
   }
   window.addEventListener("aiasli-network", refreshAfterNetwork);
