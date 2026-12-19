@@ -25,7 +25,7 @@ From 2 August 2026, providers of AI systems must mark AI-generated output in a m
 Besides evidence of AI generation, AI Asli reads the standard IPTC “digital source type” labels that explain how an image was made, and shows them as reasons without raising the AI score: **edited by a person**, **algorithmically enhanced** (such as background removal), and **captured with a camera** (which lowers the score). It also recognises images saved with **Little Light Lit**, which writes these labels honestly, lists any AI-assisted steps, and never removes an AI label that came with the original photo.
 Also recognised: *composite of real captures*, *composite of elements* and *digital creation*. A picture that contains an AI-generated element is scored on its own label (*edited with AI*), with the AI ingredient listed as a separate reason.
 
-When an image carries a Content Credentials (C2PA) manifest, AI Asli reads the manifest itself — not just the metadata string — and reports who signed it and what digital source type it declares (for example, created by AI, edited with AI, or captured with a camera). That claim is shown as a reason, with the signer named. The signature is **not** cryptographically verified, so a manifest is a claim about provenance, not proof: the score stays an estimate.
+When an image carries a Content Credentials (C2PA) manifest, AI Asli reads the manifest itself — not just the metadata string — and reports who signed it and what digital source type it declares (for example, created by AI, edited with AI, or captured with a camera). That claim is shown as a reason, with the signer named. The signature **is** cryptographically verified on your device (see the next section), and the signer is checked against the bundled C2PA trust list. Even so, a verified manifest is evidence about provenance, not proof that the content is true: the score stays an estimate.
 
 
 ## Content Credentials (C2PA): verified on your device
@@ -76,7 +76,7 @@ This notice appears with every writing check, in the welcome guide, and in the d
 
 ## Honest limits
 - **Text:** the score is a style estimate, not proof. No detector can reliably prove text is AI-written, and style signals also appear in formal writing and in writing by people using a second language. Don't use it as the sole basis for judging anyone.
-- **Media:** AI Asli only finds *evidence* AI media carries. Most AI images online have their metadata removed, and invisible watermarks such as SynthID can't be read by an extension, so "no evidence" doesn't mean human-made. A Content Credentials manifest is read, not cryptographically verified: it reports what the signer claims, and a forged manifest is possible, so it is a reason to look closer, not proof.
+- **Media:** AI Asli only finds *evidence* AI media carries. Most AI images online have their metadata removed, and invisible watermarks such as SynthID can't be read by an extension, so "no evidence" doesn't mean human-made. A Content Credentials manifest is cryptographically verified on your device (signature, file match and signer trust, as described above), but a valid signature only shows who signed it and that the file has not changed since: it is evidence about provenance, not proof that the content is true, so it is a reason to look closer, not a verdict.
 - **Marking:** a machine-readable AI mark is a label the provider put there, and the absence of one means nothing: most AI content on the web is unmarked. Network replies are only seen from when you start scanning.
 
 ## Try it locally (2 minutes)
