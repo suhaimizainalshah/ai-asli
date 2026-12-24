@@ -9,6 +9,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 let tab = null;
 function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2200); }
 function ring(score) {
+  if (score == null) return `<div class="ring" role="img" aria-label="No score"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" fill="none" stroke="var(--line)" stroke-width="9"/></svg><b><span>?</span></b></div>`;
   const r = 36, c = 2 * Math.PI * r, v = Math.max(2, score) / 100 * c, col = COL[band(score)];
   return `<div class="ring" role="img" aria-label="${score} percent"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="42" cy="42" r="${r}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${v} ${c}"/></svg><b><span>${score}<small>%</small></span></b></div>`;
 }
@@ -37,21 +38,27 @@ function show(st) {
   const m = st.media || { checked: 0, flagged: 0, items: [] };
   const mk = st.marked || { count: 0, human: 0, items: [] };
   const net = st.network || { count: 0, items: [] };
-  const verdict = (mk.count || net.count) && !st.flagged && !m.flagged ? "Marked as AI-generated" : st.page >= 65 ? "Much of this page reads like AI writing" : st.page > 50 ? "Parts of this page read like AI writing" : st.flagged ? "Mostly human-sounding, with some AI-like passages" : st.scanned ? "Reads as human-written" : "No passages long enough to judge";
-  let h = `<div class="card score">${ring(st.page)}<div><div class="verdict">${verdict}</div><div class="chips">
+  const dec = st.declared || [], other = st.otherLanguage || 0, marks = mk.count + net.count + dec.length;
+  const verdict = marks && !st.flagged && !m.flagged ? "Marked as AI-generated" : st.page >= 65 ? "Much of this page reads like AI writing" : st.page > 50 ? "Parts of this page read like AI writing" : st.flagged ? "A few AI-like passages, few signs elsewhere" : st.scanned ? "No strong AI signs found" : other ? "AI Asli can’t judge style in this language" : "No passages long enough to judge";
+  let h = `<div class="card score">${ring(st.scanned ? st.page : null)}<div><div class="verdict">${verdict}</div><div class="chips">
     ${st.bands.p ? `<span class="chip"><i class="p"></i>${st.bands.p} very likely</span>` : ""}${st.bands.o ? `<span class="chip"><i class="o"></i>${st.bands.o} likely</span>` : ""}${st.bands.y ? `<span class="chip"><i class="y"></i>${st.bands.y} possibly</span>` : ""}
-    ${!st.flagged ? `<span class="chip"><i class="n"></i>${st.scanned} passages checked</span>` : ""}</div>
-    <p class="muted" style="margin-top:6px">${st.flagged} of ${st.scanned} passages${m.checked ? `, ${m.flagged} of ${m.checked} images and videos` : ""} flagged${mk.count || net.count ? `, plus ${mk.count + net.count} marked as AI-generated` : ""}</p></div></div>`;
+    ${!st.flagged ? `<span class="chip"><i class="n"></i>${st.scanned + other} passage${st.scanned + other === 1 ? "" : "s"} checked</span>` : ""}</div>
+    <p class="muted" style="margin-top:6px">${st.flagged} of ${st.scanned} passages${m.checked ? `, ${m.flagged} of ${m.checked} images and videos` : ""} flagged${marks ? `, plus ${marks} marked as AI-generated` : ""}</p></div></div>`;
+  if (st.scanned && !st.flagged) h += `<p class="muted" style="margin:8px 0 0">That isn’t proof a person wrote it: edited AI writing often shows no signs.</p>`;
+  if (other) h += `<p class="muted" style="margin:8px 0 0">${other} passage${other > 1 ? "s aren’t" : " isn’t"} in English. AI Asli’s style signs are English habits, so ${other > 1 ? "these were" : "it was"} checked only for leftover chatbot text and left out of the estimate.</p>`;
+  if (st.chatLinks) h += `<p class="muted" style="margin:8px 0 0">${st.chatLinks} link${st.chatLinks > 1 ? "s" : ""} on this page carr${st.chatLinks > 1 ? "y" : "ies"} a chatbot’s tracking tag. That shows the link was copied from a chatbot, not that AI wrote the text.</p>`;
   /* Machine-readable AI marking (EU AI Act, Article 50(2)): a label the provider
      put there, shown as "Marked", never as a percentage. Network replies are only
      seen from when you started scanning. */
-  if (mk.count || mk.human || net.count) {
+  if (marks || mk.human) {
     const bits = [];
     if (mk.count) bits.push(`${mk.count} item${mk.count > 1 ? "s" : ""} on this page ${mk.count > 1 ? "carry" : "carries"} a machine-readable AI mark`);
+    if (dec.length) bits.push(`${dec.length} label${dec.length > 1 ? "s" : ""} in the page’s metadata say${dec.length > 1 ? "" : "s"} content was made or edited with AI`);
     if (net.count) bits.push(`${net.count} ${net.count > 1 ? "replies" : "reply"} received while scanning ${net.count > 1 ? "were" : "was"} reported as marked AI-generated (page-asserted)`);
     if (mk.human) bits.push(`${mk.human} item${mk.human > 1 ? "s" : ""} marked as human-made`);
-    h += `<div class="card"><div class="verdict">Marked as AI-generated</div><p class="muted" style="margin:6px 0 0">${bits.join("; ")}. This is the label the provider put there under the EU AI Act (Article 50(2)), not a style guess. Marks reported from network replies reach AI Asli through the page itself, so they are the page’s assertion rather than independent proof. No mark does not mean human-made: most AI content is unmarked.</p></div>`;
+    h += `<div class="card"><div class="verdict">${marks ? "Marked as AI-generated" : "Marked as human-made"}</div><p class="muted" style="margin:6px 0 0">${bits.join("; ")}. This is a label the page or provider put there, the kind of mark the EU AI Act (Article 50(2)) asks for, not a style guess. Marks reported from network replies reach AI Asli through the page itself, so they are the page’s assertion rather than independent proof. No mark does not mean human-made: most AI content is unmarked.</p></div>`;
     if (mk.items?.length) h += `<h3>Marked on the page</h3><div class="list">${mk.items.map(p => `<button class="item" data-focus="marked" data-i="${p.i}"><span class="pill" style="background:var(--ok);color:#fff">Marked</span><span class="txt">${esc(p.excerpt)}…</span></button>`).join("")}</div>`;
+    if (dec.length) h += `<h3>Marked in the page’s metadata</h3><div class="list">${dec.map(d => `<div class="item"><span class="pill" style="background:var(--ok);color:#fff">Marked</span><span class="txt">${esc(d)}</span></div>`).join("")}</div>`;
     if (net.items?.length) h += `<h3>Marked in network replies (page-asserted)</h3><div class="list">${net.items.map(n => `<div class="item"><span class="pill" style="background:var(--ok);color:#fff">Marked (page-asserted)</span><span class="txt">${esc(n.url)}</span></div>`).join("")}</div>`;
   }
   if (st.passages?.length) h += `<h3>Most AI-like passages</h3><div class="list">${st.passages.map(p => `<button class="item" data-focus="text" data-i="${p.i}"><span class="pill" style="background:${COL[band(p.score)]}">${p.score}%</span><span class="txt">${esc(p.excerpt)}…</span></button>`).join("")}</div>`;
@@ -77,21 +84,26 @@ async function week() {
 /* writing tab */
 const wordsIn = t => (t.match(/\S+/g) || []).length;
 let lastBefore = null;
-$("#txt").addEventListener("input", () => { const n = wordsIn($("#txt").value); $("#wc").textContent = `${n} word${n === 1 ? "" : "s"}`; $("#checkTxt").disabled = n < 25; chrome.storage.local.set({ draft: $("#txt").value }); });
+$("#txt").addEventListener("input", () => { const n = wordsIn($("#txt").value); $("#wc").textContent = `${n} word${n === 1 ? "" : "s"}`; $("#checkTxt").disabled = n < 25 && $("#txt").value.trim().length < 120; chrome.storage.local.set({ draft: $("#txt").value }); });
 $("#checkTxt").onclick = () => checkWriting();
 $("#txt").addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !$("#checkTxt").disabled) checkWriting(); });
 function checkWriting() {
   const text = $("#txt").value, r = D.analyse(text), out = $("#tResults"); out.hidden = false;
-  const b = band(r.score), verdict = r.score > 80 ? "Reads very much like AI writing" : r.score > 65 ? "Reads like AI writing" : r.score > 50 ? "Some AI-like patterns" : "Reads as human-written";
-  let h = `<div class="card score">${ring(r.score)}<div><div class="verdict">${verdict}</div><p class="muted" style="margin:6px 0 4px">${r.proportion}% of sentences read as AI-like</p><div class="meter" aria-hidden="true"><i style="width:${r.proportion}%;background:${COL[b]}"></i></div></div></div>`;
+  if (r.tooShort || (r.unsupported && !r.reasons.length)) {
+    out.innerHTML = r.tooShort ? `<div class="note">AI Asli needs at least 25 words to judge.</div>` : `<div class="card score">${ring(null)}<div><div class="verdict">AI Asli can’t judge style in this language</div><p class="muted" style="margin:6px 0 0">Its style signs are English habits. It found no leftover chatbot text, but that isn’t evidence either way.</p></div></div>`;
+    return;
+  }
+  const b = band(r.score), verdict = r.score > 80 ? "Reads very much like AI writing" : r.score > 65 ? "Reads like AI writing" : r.score > 50 ? "Some AI-like patterns" : "No strong AI signs found";
+  let h = `<div class="card score">${ring(r.score)}<div><div class="verdict">${verdict}</div>${r.sentences.length ? `<p class="muted" style="margin:6px 0 4px">${r.proportion}% of sentences read as AI-like</p><div class="meter" aria-hidden="true"><i style="width:${r.proportion}%;background:${COL[b]}"></i></div>` : `<p class="muted" style="margin:6px 0 0">Based on leftover chatbot text only.</p>`}</div></div>`;
   if (r.reasons.length) h += `<h3>What gives it away</h3><ul class="tips">${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (r.giveaways.length) h += `<h3>Giveaway words and phrases</h3><div class="give">${r.giveaways.map(g => `<div><q>${esc(g.phrase)}</q>${g.count > 1 ? `<span class="muted">×${g.count}</span>` : ""}<span class="muted">→</span><span class="alt">${g.alt ? esc(g.alt) : "cut it or rephrase"}</span></div>`).join("")}</div>`;
   if (r.tips.length) h += `<h3>How to make it sound like you</h3><ul class="tips">${r.tips.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
-  h += `<h3>Sentence by sentence</h3><div class="preview">${r.sentences.map(s => `<span class="${s.s >= 80 ? "sp" : s.s >= 65 ? "so" : s.s >= 50 ? "sy" : ""}" title="${s.s}% AI-like">${esc(s.text)}</span>`).join(" ")}</div>
+  if (r.sentences.length) h += `<h3>Sentence by sentence</h3><div class="preview">${r.sentences.map(s => `<span class="${s.s >= 80 ? "sp" : s.s >= 65 ? "so" : s.s >= 50 ? "sy" : ""}" title="${s.s}% AI-like">${esc(s.text)}</span>`).join(" ")}</div>
     <div class="row"><button class="ghost" id="swap">Swap stock words</button><button class="ghost" id="undoSwap" ${lastBefore == null ? "hidden" : ""}>Undo swap</button><button class="ghost" id="copyTxt">Copy text</button></div>
     <p class="muted">Word swaps help a little. Rewriting in your own voice, with specific details, helps most.</p>`;
     h += `<div class="card fair" role="note"><b>Use this fairly.</b> It’s an estimate from writing style, not proof. Tools like this flag people writing in a second language, and very formal writing, more often. Don’t use it as evidence of cheating or misconduct; talk to the writer instead.</div>`;
   out.innerHTML = h;
+  if (!r.sentences.length) return;
   $("#swap").onclick = () => { const s = D.swapWords($("#txt").value); if (!s.changes) return toast("No simple swaps found"); lastBefore = $("#txt").value; $("#txt").value = s.text; $("#txt").dispatchEvent(new Event("input")); checkWriting(); toast(`${s.changes} word${s.changes > 1 ? "s" : ""} swapped`); };
   $("#undoSwap").onclick = () => { if (lastBefore == null) return; $("#txt").value = lastBefore; lastBefore = null; $("#txt").dispatchEvent(new Event("input")); checkWriting(); };
   $("#copyTxt").onclick = async () => { try { await navigator.clipboard.writeText($("#txt").value); toast("Copied"); } catch { toast("Couldn’t copy"); } };

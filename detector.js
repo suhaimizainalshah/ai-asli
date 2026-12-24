@@ -47,7 +47,49 @@
     [/\blet me know if (you('|’)d like|there('|’)s anything else)\b/i, "Chatbot sign-off (“Let me know if you’d like…”)"],
     [/\b(happy|glad) to help\b/i, "Chatbot sign-off (“Happy to help”)"],
   ];
+  // Markup that only a chatbot's own interface produces. It proves a copy and
+  // paste from a chatbot, in any language and any length of text.
+  // Reference: Wikipedia:Signs of AI writing (en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing).
+  const MARKUP = [
+    [/contentReference\s*\[\s*oaicite|\boaicite\b|\boai_citation\b/i, "Leftover ChatGPT citation code (“oaicite”)"],
+    [/(?:\b|cite)turn\d+(?:search|view|news|image|file|academia|forecast|finance)\d+/i, "Leftover ChatGPT citation code (“turn0search0”)"],
+    [/\bINSERT_(?:SOURCE|WEBSITE)_URL(?:_\w+)?\b/, "Unfilled source placeholder (“INSERT_SOURCE_URL”)"],
+  ];
+  // Weaker: this tag shows a link was copied from a chatbot, not who wrote the text.
+  const LINK_TAG = /[?&](?:utm_source=(?:chatgpt\.com|openai|copilot\.com)|referrer=grok\.com)\b/i;
+  // Chatbot sign-offs and self-descriptions in Malay and Indonesian.
+  const MALAY = [
+    [/\bsebagai (?:sebuah )?(?:model bahasa(?: ai)?|ai|asisten ai|pembantu ai)\b/i, "Mentions being an AI language model (“Sebagai model bahasa AI”)"],
+    [/\bsemoga (?:ini|jawapan ini|jawaban ini|penjelasan ini|maklumat ini|informasi ini) (?:dapat )?(?:membantu|bermanfaat)\b/i, "Chatbot sign-off (“Semoga ini membantu”)"],
+    [/\b(?:jangan ragu(?:-ragu)? untuk (?:bertanya|menghubungi)|beritahu saya (?:jika|sekiranya|kalau) anda)\b/i, "Chatbot-style offer (“Jangan ragu untuk bertanya”)"],
+  ];
   const STARTERS = /^(moreover|furthermore|additionally|in addition|overall|ultimately|importantly|notably|in conclusion|in summary|consequently|thus|however),?\s/i;
+
+  /* Which language is this? The style signals are English habits, so they say
+     nothing about other languages. Common short words settle it: a text counts
+     as "other" only when another language's words clearly outnumber English
+     ones, or most letters are not Latin. */
+  const EN = new Set("the of and to in is was for that with are were has have by from it this be as at which you not his her they we but on or an".split(" "));
+  const OTHER = [
+    "yang dan di dengan untuk pada ini itu dari daripada tidak akan oleh dalam telah kepada ialah adalah bahawa bahwa juga kami mereka saya boleh atau seperti",
+    "le la les des et est une dans pour que qui sur avec du au sont nous vous pas ce il elle",
+    "el los las y es una en para que por con del se como son su al lo más pero",
+    "der die das und ist ein eine nicht mit für von den dem auf wurde sind ich sie zu im werden",
+    "il di che è la per un una sono con del della non si le nel",
+    "de o a os as que em um uma para com não do da no na se por mais",
+    "de het een van en is dat niet op te zijn voor met die aan",
+    "của và là các một những được trong cho với không này đã có người",
+    "ang ng sa mga na ay at ito para hindi siya ako kung",
+  ].map(s => new Set(s.split(" ")));
+  const letters = t => (t.match(/\p{L}/gu) || []).length;
+  const latin = t => (t.match(/\p{Script=Latin}/gu) || []).length;
+  function isEnglish(text) {
+    const all = letters(text); if (!all) return true;
+    if (latin(text) < all / 2) return false;
+    const w = text.toLowerCase().match(/[\p{L}\p{M}]+/gu) || [];
+    const en = w.filter(x => EN.has(x)).length, other = Math.max(...OTHER.map(s => w.filter(x => s.has(x)).length));
+    return !(other >= 3 && other > en * 1.3);
+  }
 
   const words = t => t.match(/[A-Za-zÀ-ÿ'’-]+/g) || [];
   const sentences = t => t.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[A-Z0-9“"(])/).map(s => s.trim()).filter(s => s.split(" ").length >= 3);
@@ -78,12 +120,23 @@
 
   function score(text) {
     const W = words(text), n = W.length, reasons = [], hits = [];
-    if (n < 25) return { score: 0, words: n, reasons: [], hits: [], tooShort: true };
+    const markup = MARKUP.filter(([re]) => re.test(text)).map(([, why]) => why);
+    const english = isEnglish(text), all = english ? 0 : (text.match(/[\p{L}\p{M}\p{N}'’-]+/gu) || []).length;
+    // Scripts without spaces have few "words", so their length is judged by letters.
+    const long = n >= 25 || all >= 25 || (!english && letters(text) >= 80);
+    if (!long && !markup.length) return { score: 0, words: n, reasons: [], hits: [], tooShort: true };
+    if (!english || !long) {
+      // No style judgement: only text a chatbot left behind counts.
+      const left = [...markup, ...[...ARTIFACTS, ...MALAY].filter(([re]) => re.test(text)).map(([, why]) => why)];
+      return { score: markup.length ? 95 : left.length > 1 ? 90 : left.length ? 65 : 0, words: Math.max(n, all), reasons: left.slice(0, 4), hits: [], unsupported: !english };
+    }
     const lower = text.toLowerCase(); let z = -2.6;
 
     // 1. Chatbot artefacts: nearly decisive.
     let art = 0; for (const [re, why] of ARTIFACTS) if (re.test(text)) { art++; reasons.push({ w: 3, text: why }); }
     z += Math.min(art, 2) * 3.2;
+    if (markup.length) { z += 5.6; markup.forEach(why => reasons.push({ w: 6, text: why })); }
+    if (LINK_TAG.test(text)) { z += .8; reasons.push({ w: .8, text: "A link carries a chatbot’s tracking tag, so it was copied from a chatbot" }); }
 
     // 2. Stock phrase density (overlapping spans counted once — see phraseHits).
     // Density is phrases per 100 words, and the denominator never drops
@@ -236,7 +289,9 @@
     return { s: Math.round(100 / (1 + Math.exp(-z))), hits: hit };
   }
   function analyse(text) {
-    const overall = score(text), S = text.trim() ? (sentences(text).length ? sentences(text) : [text.trim()]) : [];
+    const overall = score(text);
+    if (overall.unsupported || overall.tooShort) return { ...overall, proportion: 0, sentences: [], giveaways: [], tips: [] };
+    const S = text.trim() ? (sentences(text).length ? sentences(text) : [text.trim()]) : [];
     const rows = S.map(t => ({ text: t, ...sentenceScore(t) }));
     const flagged = rows.filter(r => r.s >= 50).length, proportion = rows.length ? Math.round(flagged / rows.length * 100) : 0;
     const counts = new Map(); rows.forEach(r => r.hits.forEach(h => counts.set(h, (counts.get(h) || 0) + 1)));
@@ -273,5 +328,5 @@
     out = out.replace(new RegExp(`\\b(a|an)\\s+(${vals})\\b`, "gi"), (m, art, w) => { const an = /^[aeiou]/i.test(w) && !AN_EXCEPT.has(w.toLowerCase()); const fixed = an ? "an" : "a"; return (art[0] === art[0].toUpperCase() ? fixed[0].toUpperCase() + fixed.slice(1) : fixed) + " " + w; });
     return { text: out, changes: n };
   }
-  globalThis.AIAsliDetector = { score, analyse, swapWords, PHRASES: PHRASES.map(p => p[0]) };
+  globalThis.AIAsliDetector = { score, analyse, swapWords, isEnglish, LINK_TAG, PHRASES: PHRASES.map(p => p[0]) };
 })();

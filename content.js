@@ -163,6 +163,27 @@
     });
     return { ai, human };
   }
+  /* Marks for the page as a whole, or for a picture it describes, in standard
+     metadata: schema.org digitalSourceType in JSON-LD or microdata, using the
+     IPTC codes for AI-made and AI-edited media, and a plain ai-generated meta
+     tag. They have no element to outline, so they are listed, not highlighted. */
+  const AI_SOURCE = /(compositeWith)?trainedAlgorithmicMedia/i;
+  function scanDeclared() {
+    const out = [], add = (what, value) => { const how = /compositeWith/i.test(value) ? "edited with AI" : "created by AI", text = `${what}: ${how}`; if (out.length < 8 && !out.includes(text)) out.push(text); };
+    const name = n => String([n.name, n.headline, n.caption, n["@type"]].find(v => typeof v === "string" && v.trim()) || "Page content").replace(/\s+/g, " ").trim().slice(0, 90);
+    const walk = (n, depth) => {
+      if (!n || typeof n !== "object" || depth > 8) return;
+      if (Array.isArray(n)) { n.slice(0, 200).forEach(x => walk(x, depth + 1)); return; }
+      for (const [k, v] of Object.entries(n)) {
+        if (/(^|[:/])digitalSourceType$/i.test(k)) [].concat(v).forEach(x => { const s = typeof x === "string" ? x : x?.["@id"] || ""; if (AI_SOURCE.test(s)) add(name(n), s); });
+        else walk(v, depth + 1);
+      }
+    };
+    document.querySelectorAll('script[type="application/ld+json"]').forEach(s => { if (s.textContent.length > 500000) return; try { walk(JSON.parse(s.textContent), 0); } catch {} });
+    document.querySelectorAll('[itemprop~="digitalSourceType"]').forEach(el => { const v = el.getAttribute("href") || el.getAttribute("content") || el.textContent || ""; if (AI_SOURCE.test(v)) add("Item on this page", v); });
+    document.querySelectorAll('meta[name="ai-generated" i], meta[name="ai_generated" i]').forEach(el => { if (/^(true|1|yes)$/i.test((el.content || "").trim())) add("This page", ""); });
+    return out;
+  }
   /* The hook keeps its findings in its own world and hands each one over as a
      DOM event, which is the only thing that crosses between worlds: a content
      script cannot read the page's window properties, and the page cannot read
@@ -175,7 +196,8 @@
       if (state.network.length > 20) state.network.splice(0, state.network.length - 20);
     }
     if (state.lastStats) { state.lastStats.network = netStats(); state.lastStats.marked = state.lastStats.marked || { count: state.marked.length, human: 0, items: [] }; }
-    say({ type: "badge", count: state.flagged.length + state.media.length + state.marked.length + state.network.length, page: state.lastStats?.page ?? 0, marked: state.marked.length + state.network.length });
+    const own = state.marked.length + (state.lastStats?.declared?.length || 0) + state.network.length;
+    say({ type: "badge", count: state.flagged.length + state.media.length + own, page: state.lastStats?.page ?? 0, marked: own });
     if (Date.now() - state.netToastAt > 5000) {
       state.netToastAt = Date.now();
       toast(`<div class="aiasli-head"><span class="aiasli-chip aiasli-chip-m"></span><strong>Marked as AI-generated (page-asserted)</strong></div><div class="aiasli-sub">A reply this page just received is reported as carrying the machine-readable AI mark (EU AI Act, Article 50(2)). This report comes through the page itself, so treat it as the page’s assertion, not independent proof. Open AI Asli to see it.</div><p class="aiasli-foot">Click to close.</p>`);
@@ -189,28 +211,30 @@
     try {
       if (settings) Object.assign(state.settings, settings);
       stopWatch(); clear();
-      let scanned = 0, words = 0, weighted = 0;
+      let scanned = 0, words = 0, weighted = 0, otherLanguage = 0;
       for (const el of collectBlocks()) {
         const text = el.innerText || "";
         const r = D.score(text.slice(0, 6000)); if (r.tooShort) continue;
-        scanned++; words += r.words; weighted += r.score * r.words;
+        // A language AI Asli can't judge has no style score, so it stays out of the page estimate.
+        if (r.unsupported) otherLanguage++; else { scanned++; words += r.words; weighted += r.score * r.words; }
         if (r.score > state.settings.threshold) {
           el.dataset.aiasli = r.score; el.dataset.aiasliWhy = JSON.stringify(r.reasons); el.dataset.aiasliKind = "text"; el.classList.add("aiasli-" + band(r.score));
           state.flagged.push({ el, score: r.score, excerpt: text.replace(/\s+/g, " ").trim().slice(0, 110) }); if (state.settings.phrases) markPhrases(el, r.hits);
         }
       }
-      const marked = scanMarked();
+      const marked = scanMarked(), declared = scanDeclared();
+      const chatLinks = [...document.links].filter(a => D.LINK_TAG.test(a.href)).length;
       const media = state.settings.media ? await scanMedia() : { checked: 0, flagged: 0, needPermission: false };
-      const page = words ? Math.round(weighted / words) : 0, count = state.flagged.length + state.media.length + marked.ai + state.network.length;
+      const page = words ? Math.round(weighted / words) : 0, count = state.flagged.length + state.media.length + marked.ai + declared.length + state.network.length;
       state.lastStats = {
-        scanned, flagged: state.flagged.length, page, host: location.hostname,
+        scanned, flagged: state.flagged.length, otherLanguage, chatLinks, declared, page, host: location.hostname,
         bands: ["y", "o", "p"].reduce((o, k) => ((o[k] = state.flagged.filter(f => band(f.score) === k).length), o), {}),
         passages: state.flagged.map((f, i) => ({ i, score: f.score, excerpt: f.excerpt })).sort((a, b) => b.score - a.score).slice(0, 8),
         marked: { count: marked.ai, human: marked.human, items: state.marked.map((m, i) => ({ i, excerpt: m.excerpt })).slice(0, 8) },
         network: netStats(),
         media: { ...media, items: state.media.map((m, i) => ({ i, score: m.score, kind: m.kind, reason: m.reasons[0] || "", thumb: m.kind === "video" ? (m.el.poster || "") : m.url })).sort((a, b) => b.score - a.score).slice(0, 8) },
       };
-      say({ type: "badge", count, page, marked: marked.ai + state.network.length }); say({ type: "history", host: location.hostname, page, flagged: count, scanned });
+      say({ type: "badge", count, page, marked: marked.ai + declared.length + state.network.length }); say({ type: "history", host: location.hostname, page, flagged: count, scanned });
       if (state.settings.watch) startWatch();
       return state.lastStats;
     } finally { state.scanning = false; }
@@ -256,8 +280,9 @@
   function checkText(text) {
     const r = D.analyse(text || "");
     if (r.tooShort) { toast(`<strong>AI Asli</strong> needs at least 25 words to judge. Select a longer passage.`); return r; }
+    if (r.unsupported && !r.reasons.length) { toast(`<strong>AI Asli</strong> can’t judge writing style in this language. Its style signs are English habits. It found no leftover chatbot text, which isn’t evidence either way.`); return r; }
     const ok = r.score <= 50;
-    toast(`<div class="aiasli-head"><span class="aiasli-chip aiasli-chip-${ok ? "n" : band(r.score)}"></span><strong>${r.score}%</strong><span>${ok ? "Reads as human-written" : label(r.score)}</span></div><div class="aiasli-sub">${r.proportion}% of sentences read as AI-like</div>${r.reasons.length ? `<ul>${r.reasons.map(w => `<li>${w}</li>`).join("")}</ul>` : ""}<p class="aiasli-foot">A style estimate, not proof. Click to close.</p>`);
+    toast(`<div class="aiasli-head"><span class="aiasli-chip aiasli-chip-${ok ? "n" : band(r.score)}"></span><strong>${r.score}%</strong><span>${ok ? "No strong AI signs found" : label(r.score)}</span></div>${r.sentences.length ? `<div class="aiasli-sub">${r.proportion}% of sentences read as AI-like</div>` : ""}${r.reasons.length ? `<ul>${r.reasons.map(w => `<li>${w}</li>`).join("")}</ul>` : ""}<p class="aiasli-foot">A style estimate, not proof. Click to close.</p>`);
     return r;
   }
 
