@@ -11,6 +11,13 @@ Spots writing, images and videos likely made with AI, checks Content Credentials
 ## Description
 AI Asli helps you spot AI slop on the web, and keep it out of your own writing.
 
+WHAT’S NEW IN 1.6
+• Fairer to other languages: writing style is judged in English only. Other languages get no style score, only a check for leftover chatbot text.
+• Finds leftover chatbot code (such as “oaicite”) in any language and any length of text.
+• Reads more AI labels: AI-made and AI-edited marks in a page’s own metadata.
+• Clearer wording: “No strong AI signs found” replaces “Reads as human-written”, because no signs is not proof.
+• Finds image generator settings in more JPEG and WebP files.
+
 WHAT’S NEW IN 1.5
 • Machine-readable AI marking (EU AI Act, Article 50(2)): content the page labels as AI-generated is shown as Marked, in green, never as a percentage. AI Asli reads the mark from the page itself (data-ai-generated="true") and from replies the page receives while you scan ("ai_generated": true in JSON).
 

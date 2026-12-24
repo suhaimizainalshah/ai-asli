@@ -42,6 +42,9 @@
     [/Created (with|by|using) (AI|Midjourney|DALL|Stable Diffusion|Firefly|Imagen|Leonardo|Ideogram|Flux|Runway)/i, 90, "Metadata says the image was created with AI"],
     [/<metadata>[^]{0,600}?(Midjourney|DALL|Stable Diffusion|Firefly|Imagen|ChatGPT|OpenAI)/i, 88, "SVG metadata names an AI generator"],
   ];
+  // Settings that JPEG and WebP files store as UTF-16 (a zero byte beside each
+  // letter) in the Exif user comment. Tested again with the zero bytes removed.
+  const WIDE = META.filter(([re]) => /Sampler|class_type|Negative/.test(re.source));
   const CAMERA = /(Canon|NIKON|SONY|FUJIFILM|OLYMPUS|Panasonic|Leica|Apple\x00|iPhone|SAMSUNG|Google Pixel|HUAWEI|Xiaomi|OnePlus|GoPro|DJI)/;
   /* Image services that resize or re-compress images. Many keep the original's address inside
      their own, so AI Asli can check the original file, which may still carry its AI labels. */
@@ -125,12 +128,13 @@
     if (ai === 20) return [false, pos];
     if (ai === 21) return [true, pos];
     if (ai === 22 || ai === 23) return [null, pos];
+    // Floats: the header read above already moved past the value.
     if (ai === 25) { // half-precision float
-      const h = dv.getUint16(pos); pos += 2, s = (h & 0x8000) ? -1 : 1, e = (h >> 10) & 0x1F, f = h & 0x3FF;
+      const h = n, s = (h & 0x8000) ? -1 : 1, e = (h >> 10) & 0x1F, f = h & 0x3FF;
       return [e === 0 ? s * f / 1024 * Math.pow(2, -14) : e === 31 ? (f ? NaN : s * Infinity) : s * (1 + f / 1024) * Math.pow(2, e - 15), pos];
     }
-    if (ai === 26) return [dv.getFloat32(pos), pos + 4];
-    if (ai === 27) return [dv.getFloat64(pos), pos + 8];
+    if (ai === 26) return [dv.getFloat32(pos - 4), pos];
+    if (ai === 27) return [dv.getFloat64(pos - 8), pos];
     return [null, pos];
   }
   // A JUMBF box: 4-byte big-endian length (includes the 8-byte header),
@@ -316,6 +320,10 @@
     // rules still run, so an IPTC label that disagrees with the manifest is
     // not lost.
     for (const [re, p, why] of META) if (re.test(own) && !(c2paManifest.sourceType && re.test(c2paManifest.sourceType))) out.hits.push({ p, why });
+    if (/S\0t\0e\0p\0s\0|N\0e\0g\0a\0t\0i\0v\0e\0|c\0l\0a\0s\0s\0_/.test(own)) {
+      const narrow = own.replace(/\0/g, "");
+      for (const [re, p, why] of WIDE) if (re.test(narrow) && !out.hits.some(h => h.why === why)) out.hits.push({ p, why });
+    }
     for (const [re, why] of CONTEXT) if (re.test(own)) out.context.push(why);
     if (/trainedAlgorithmicMedia|compositeSynthetic|algorithmicMedia/.test(ingredients) && !/digitalsourcetype\/trainedAlgorithmicMedia/.test(own)) out.context.push("Includes a picture labelled as made or edited by AI");
     const steps = latin.match(/lll:AIAssistedSteps="([^"]{1,200})"/); if (steps && steps[1] !== "none") out.context.push(`AI-assisted steps recorded: ${steps[1].replace(/[<>&]/g, "")}`);
