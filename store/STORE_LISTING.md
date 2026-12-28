@@ -11,6 +11,16 @@ Spots writing, images and videos likely made with AI, checks Content Credentials
 ## Description
 AI Asli helps you spot AI slop on the web, and keep it out of your own writing.
 
+WHAT’S NEW IN 1.6.1
+• Clearer how-to-use guidance in the popup and welcome page.
+• Result labels explained in plain words: percentage estimates, page-asserted Marked labels, and verified Content Credentials are kept distinct.
+
+HOW TO USE
+1. Open a page and press “Scan this page”, use Alt+Shift+S, type “asli” in the address bar, or right-click selected text or media.
+2. Hover or tap a highlight to see the reasons before judging it.
+3. Treat percentages as estimates. “Marked” means the page itself asserts AI marking; verified Content Credentials means the signature, signer and file match were checked on your device.
+4. No highlight is not proof something is human-made.
+
 WHAT’S NEW IN 1.6
 • Fairer to other languages: writing style is judged in English only. Other languages get no style score, only a check for leftover chatbot text.
 • Finds leftover chatbot code (such as “oaicite”) in any language and any length of text.
